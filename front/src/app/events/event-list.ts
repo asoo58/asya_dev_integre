@@ -1,11 +1,11 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EventItem, EventService } from './event.service';
 
 @Component({
   selector: 'app-event-list',
-  imports: [DatePipe],
+  imports: [DatePipe, DecimalPipe],
   template: `
     <h1>Événements à venir</h1>
 
@@ -27,6 +27,9 @@ import { EventItem, EventService } from './event.service';
             <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} — {{ event.location }}</p>
             <p class="muted">
               Places restantes : {{ event.remainingSpots }} / {{ event.capacity }}
+            </p>
+            <p class="muted">
+              Prix : {{ event.priceCents === 0 ? 'Gratuit' : (event.priceCents / 100 | number: '1.2-2') + ' EUR' }}
             </p>
 
             @if (event.myRegistrationId) {

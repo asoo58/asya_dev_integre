@@ -10,6 +10,7 @@ export interface EventItem {
   startsAt: string;
   location: string;
   capacity: number;
+  priceCents: number;
   remainingSpots: number;
   myRegistrationId: number | null;
 }

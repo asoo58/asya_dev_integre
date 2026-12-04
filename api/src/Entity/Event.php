@@ -59,11 +59,17 @@ class Event
     #[Groups(['event:read', 'event:write'])]
     private string $location = '';
 
-    /** Nombre maximum de participants (la « jauge »). */
+    /** Nombre maximum de participants (la jauge). */
     #[ORM\Column]
     #[Assert\Positive]
     #[Groups(['event:read', 'event:write'])]
     private int $capacity = 50;
+
+    /** Prix en centimes (0 = gratuit). */
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    #[Groups(['event:read', 'event:write'])]
+    private int $priceCents = 0;
 
     #[Groups(['event:read'])]
     private ?int $remainingSpots = null;
@@ -134,6 +140,23 @@ class Event
         $this->capacity = $capacity;
 
         return $this;
+    }
+
+    public function getPriceCents(): int
+    {
+        return $this->priceCents;
+    }
+
+    public function setPriceCents(int $priceCents): static
+    {
+        $this->priceCents = $priceCents;
+
+        return $this;
+    }
+
+    public function isFree(): bool
+    {
+        return 0 === $this->priceCents;
     }
 
     public function getRemainingSpots(): ?int
