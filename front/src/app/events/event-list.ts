@@ -25,7 +25,9 @@ import { EventItem, EventService } from './event.service';
           <li class="card">
             <h2>{{ event.title }}</h2>
             <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} — {{ event.location }}</p>
-            <p class="muted">Places restantes : {{ event.remainingSpots }} / {{ event.capacity }}</p>
+            <p class="muted">
+              Places restantes : {{ event.remainingSpots }} / {{ event.capacity }}
+            </p>
 
             @if (event.myRegistrationId) {
               <p><strong>Inscrit</strong></p>
@@ -35,7 +37,11 @@ import { EventItem, EventService } from './event.service';
             } @else if (event.remainingSpots <= 0) {
               <p><strong>Complet</strong></p>
             } @else {
-              <button type="button" [disabled]="busyEventId() === event.id" (click)="register(event)">
+              <button
+                type="button"
+                [disabled]="busyEventId() === event.id"
+                (click)="register(event)"
+              >
                 S'inscrire
               </button>
             }
@@ -47,11 +53,26 @@ import { EventItem, EventService } from './event.service';
     }
   `,
   styles: `
-    .cards { list-style: none; padding: 0; display: grid; gap: 1rem; }
-    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
-    .muted { color: #555; }
-    .error { color: #b00020; }
-    button { margin-top: .5rem; }
+    .cards {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      gap: 1rem;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .muted {
+      color: #555;
+    }
+    .error {
+      color: #b00020;
+    }
+    button {
+      margin-top: 0.5rem;
+    }
   `,
 })
 export class EventList {
@@ -69,7 +90,8 @@ export class EventList {
   private load(): void {
     this.eventService.list().subscribe({
       next: (events) => this.events.set(events),
-      error: () => this.error.set("Impossible de charger les événements. L'API est-elle démarrée ?"),
+      error: () =>
+        this.error.set("Impossible de charger les événements. L'API est-elle démarrée ?"),
     });
   }
 
