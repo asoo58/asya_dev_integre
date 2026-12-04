@@ -11,6 +11,7 @@ use ApiPlatform\Metadata\Post;
 use App\Repository\EventRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -26,6 +27,8 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Patch(security: "is_granted('ROLE_ADMIN')"),
         new Delete(security: "is_granted('ROLE_ADMIN')"),
     ],
+    normalizationContext: ['groups' => ['event:read'], 'skip_null_values' => false],
+    denormalizationContext: ['groups' => ['event:write']],
     order: ['startsAt' => 'ASC'],
 )]
 class Event
@@ -33,28 +36,40 @@ class Event
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['event:read'])]
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
+    #[Groups(['event:read', 'event:write'])]
     private string $title = '';
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    #[Groups(['event:read', 'event:write'])]
     private ?string $description = null;
 
     #[ORM\Column]
     #[Assert\NotNull]
+    #[Groups(['event:read', 'event:write'])]
     private ?\DateTimeImmutable $startsAt = null;
 
     #[ORM\Column(length: 255)]
     #[Assert\NotBlank]
+    #[Groups(['event:read', 'event:write'])]
     private string $location = '';
 
     /** Nombre maximum de participants (la « jauge »). */
     #[ORM\Column]
     #[Assert\Positive]
+    #[Groups(['event:read', 'event:write'])]
     private int $capacity = 50;
+
+    #[Groups(['event:read'])]
+    private ?int $remainingSpots = null;
+
+    #[Groups(['event:read'])]
+    private ?int $myRegistrationId = null;
 
     public function getId(): ?int
     {
@@ -117,6 +132,30 @@ class Event
     public function setCapacity(int $capacity): static
     {
         $this->capacity = $capacity;
+
+        return $this;
+    }
+
+    public function getRemainingSpots(): ?int
+    {
+        return $this->remainingSpots;
+    }
+
+    public function setRemainingSpots(?int $remainingSpots): static
+    {
+        $this->remainingSpots = $remainingSpots;
+
+        return $this;
+    }
+
+    public function getMyRegistrationId(): ?int
+    {
+        return $this->myRegistrationId;
+    }
+
+    public function setMyRegistrationId(?int $myRegistrationId): static
+    {
+        $this->myRegistrationId = $myRegistrationId;
 
         return $this;
     }

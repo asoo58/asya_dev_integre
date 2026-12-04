@@ -10,6 +10,8 @@ export interface EventItem {
   startsAt: string;
   location: string;
   capacity: number;
+  remainingSpots: number;
+  myRegistrationId: number | null;
 }
 
 /** Collection au format JSON-LD / Hydra renvoyée par API Platform. */
@@ -26,5 +28,15 @@ export class EventService {
     return this.http
       .get<HydraCollection<EventItem>>('/api/events')
       .pipe(map((collection) => collection.member));
+  }
+
+  register(eventId: number): Observable<unknown> {
+    return this.http.post('/api/registrations', {
+      event: `/api/events/${eventId}`,
+    });
+  }
+
+  cancel(registrationId: number): Observable<void> {
+    return this.http.delete<void>(`/api/registrations/${registrationId}`);
   }
 }
