@@ -69,6 +69,9 @@ class Registration
     #[Groups(['registration:read'])]
     private string $status = self::STATUS_CONFIRMED;
 
+    #[Groups(['registration:read'])]
+    private ?string $checkoutUrl = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -130,5 +133,17 @@ class Registration
     public function isActive(): bool
     {
         return in_array($this->status, self::ACTIVE_STATUSES, true);
+    }
+
+    public function getCheckoutUrl(): ?string
+    {
+        return $this->checkoutUrl;
+    }
+
+    public function setCheckoutUrl(?string $checkoutUrl): static
+    {
+        $this->checkoutUrl = $checkoutUrl;
+
+        return $this;
     }
 }

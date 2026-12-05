@@ -35,8 +35,10 @@ security:
     access_control:
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
         - { path: ^/api/docs, roles: PUBLIC_ACCESS }
-        # Piste ticket 2 : le webhook Stripe n'a pas de JWT, il doit être public (et vérifier la signature !)
-        # - { path: ^/api/webhooks/stripe$, roles: PUBLIC_ACCESS }
+        # Webhook Stripe : public (pas de JWT), securite par signature Stripe.
+        - { path: ^/api/webhooks/stripe$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/registrations/\d+/checkout$, roles: ROLE_USER }
+        - { path: ^/api/registrations/\d+/cancel-pending$, roles: ROLE_USER }
 
 when@test:
     security:

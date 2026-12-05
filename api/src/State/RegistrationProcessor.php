@@ -7,12 +7,16 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Event;
 use App\Entity\Registration;
 use App\Entity\User;
+use App\Payment\PaymentGateway;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 final class RegistrationProcessor implements ProcessorInterface
@@ -20,6 +24,10 @@ final class RegistrationProcessor implements ProcessorInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
+        private readonly PaymentGateway $paymentGateway,
+        #[Autowire('%env(FRONT_URL)%')]
+        private readonly string $frontUrl,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -38,7 +46,7 @@ final class RegistrationProcessor implements ProcessorInterface
         }
 
         try {
-            return $this->em->wrapInTransaction(function () use ($data, $user, $event): Registration {
+            $registration = $this->em->wrapInTransaction(function () use ($data, $user, $event): Registration {
                 $lockedEvent = $this->em->find(Event::class, $event->getId(), LockMode::PESSIMISTIC_WRITE);
                 if (!$lockedEvent instanceof Event) {
                     throw new UnprocessableEntityHttpException('Événement introuvable.');
@@ -80,7 +88,7 @@ final class RegistrationProcessor implements ProcessorInterface
 
                 $data->setUser($user);
                 $data->setEvent($lockedEvent);
-                $data->setStatus(Registration::STATUS_CONFIRMED);
+                $data->setStatus($lockedEvent->isFree() ? Registration::STATUS_CONFIRMED : Registration::STATUS_PENDING_PAYMENT);
                 $data->setCreatedAt(new \DateTimeImmutable());
 
                 $this->em->persist($data);
@@ -90,6 +98,40 @@ final class RegistrationProcessor implements ProcessorInterface
             });
         } catch (UniqueConstraintViolationException) {
             throw new ConflictHttpException('Vous êtes déjà inscrit à cet événement.');
+        }
+
+        if (Registration::STATUS_PENDING_PAYMENT === $registration->getStatus()) {
+            $this->createCheckout($registration);
+        }
+
+        return $registration;
+    }
+
+    private function createCheckout(Registration $registration): void
+    {
+        $event = $registration->getEvent();
+        if (null === $event) {
+            throw new UnprocessableEntityHttpException('Événement invalide.');
+        }
+
+        $baseUrl = rtrim($this->frontUrl, '/');
+        $successUrl = $baseUrl.'/payment/success?registrationId='.$registration->getId().'&session_id={CHECKOUT_SESSION_ID}';
+        $cancelUrl = $baseUrl.'/payment/cancel?registrationId='.$registration->getId();
+
+        try {
+            $session = $this->paymentGateway->createCheckoutSession($registration, $successUrl, $cancelUrl);
+            $registration->setCheckoutUrl($session['url']);
+        } catch (\Throwable $e) {
+            $this->logger?->error('Stripe checkout creation failed', [
+                'registration_id' => $registration->getId(),
+                'exception' => $e,
+            ]);
+
+            // On annule la réservation pending pour ne pas bloquer la jauge en cas d'erreur Stripe.
+            $this->em->remove($registration);
+            $this->em->flush();
+
+            throw new ServiceUnavailableHttpException(null, 'Le paiement est temporairement indisponible. Veuillez réessayer.');
         }
     }
 }
