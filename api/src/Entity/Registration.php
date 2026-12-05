@@ -150,5 +150,3 @@ class Registration
         return $this;
     }
 }
-
-

@@ -71,4 +71,3 @@ class Ticket
         return $this;
     }
 }
-
