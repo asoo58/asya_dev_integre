@@ -42,8 +42,8 @@ final class EventNormalizer implements NormalizerInterface, NormalizerAwareInter
 
         $user = $this->security->getUser();
         if ($user instanceof User) {
-            $myRegistrationId = $this->em->createQueryBuilder()
-                ->select('r.id')
+            $myRegistration = $this->em->createQueryBuilder()
+                ->select('r.id, r.status')
                 ->from(Registration::class, 'r')
                 ->where('r.event = :event')
                 ->andWhere('r.user = :user')
@@ -55,9 +55,11 @@ final class EventNormalizer implements NormalizerInterface, NormalizerAwareInter
                 ->getQuery()
                 ->getOneOrNullResult();
 
-            $object->setMyRegistrationId(null !== $myRegistrationId ? (int) ($myRegistrationId['id'] ?? $myRegistrationId) : null);
+            $object->setMyRegistrationId(isset($myRegistration['id']) ? (int) $myRegistration['id'] : null);
+            $object->setMyRegistrationStatus($myRegistration['status'] ?? null);
         } else {
             $object->setMyRegistrationId(null);
+            $object->setMyRegistrationStatus(null);
         }
 
         return $this->normalizer->normalize($object, $format, $context);

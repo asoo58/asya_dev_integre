@@ -1,4 +1,9 @@
+# Secrets / config locale (ne jamais committer)
 /.env
+/.env.local
+/.env.*.local
+
+# OS / IDE
 .DS_Store
 Thumbs.db
 .idea/
