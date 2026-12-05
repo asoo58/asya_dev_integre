@@ -1,4 +1,4 @@
-﻿import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EventItem, EventService } from './event.service';
@@ -37,10 +37,27 @@ import { EventItem, EventService } from './event.service';
               }}
             </p>
 
-            @if (
-              event.myRegistrationStatus === 'paid' || event.myRegistrationStatus === 'confirmed'
-            ) {
+            @if (event.myRegistrationStatus === 'paid') {
+              <p><strong>Inscrit (payé)</strong></p>
+              <button
+                type="button"
+                [disabled]="busyEventId() === event.id"
+                (click)="downloadTicket(event)"
+              >
+                Télécharger mon billet
+              </button>
+              <p class="muted">
+                Paiement confirmé : cette inscription ne peut plus être annulée ici.
+              </p>
+            } @else if (event.myRegistrationStatus === 'confirmed') {
               <p><strong>Inscrit</strong></p>
+              <button
+                type="button"
+                [disabled]="busyEventId() === event.id"
+                (click)="downloadTicket(event)"
+              >
+                Télécharger mon billet
+              </button>
               <button type="button" [disabled]="busyEventId() === event.id" (click)="cancel(event)">
                 Annuler
               </button>
@@ -156,6 +173,30 @@ export class EventList {
     });
   }
 
+  protected downloadTicket(event: EventItem): void {
+    if (!event.myRegistrationId) {
+      return;
+    }
+
+    this.actionError.set(null);
+    this.busyEventId.set(event.id);
+    this.eventService.downloadTicket(event.myRegistrationId).subscribe({
+      next: (blob) => {
+        this.busyEventId.set(null);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `billet-event-${event.id}.pdf`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        this.busyEventId.set(null);
+        this.actionError.set(this.messageFromError(err));
+      },
+    });
+  }
+
   protected cancel(event: EventItem): void {
     if (!event.myRegistrationId) {
       return;
@@ -183,6 +224,10 @@ export class EventList {
       if (typeof body?.['hydra:description'] === 'string' && body['hydra:description']) {
         return body['hydra:description'];
       }
+
+      if (err.status === 403) return "Vous n'avez pas accès à ce billet.";
+      if (err.status === 404)
+        return "Le billet n'est pas encore disponible. Réessayez dans un instant.";
     }
 
     return "L'action a échoué. Veuillez réessayer.";
