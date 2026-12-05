@@ -77,6 +77,9 @@ class Event
     #[Groups(['event:read'])]
     private ?int $myRegistrationId = null;
 
+    #[Groups(['event:read'])]
+    private ?string $myRegistrationStatus = null;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -179,6 +182,18 @@ class Event
     public function setMyRegistrationId(?int $myRegistrationId): static
     {
         $this->myRegistrationId = $myRegistrationId;
+
+        return $this;
+    }
+
+    public function getMyRegistrationStatus(): ?string
+    {
+        return $this->myRegistrationStatus;
+    }
+
+    public function setMyRegistrationStatus(?string $myRegistrationStatus): static
+    {
+        $this->myRegistrationStatus = $myRegistrationStatus;
 
         return $this;
     }

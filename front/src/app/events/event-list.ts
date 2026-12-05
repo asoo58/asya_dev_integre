@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+﻿import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EventItem, EventService } from './event.service';
@@ -29,13 +29,32 @@ import { EventItem, EventService } from './event.service';
               Places restantes : {{ event.remainingSpots }} / {{ event.capacity }}
             </p>
             <p class="muted">
-              Prix : {{ event.priceCents === 0 ? 'Gratuit' : (event.priceCents / 100 | number: '1.2-2') + ' EUR' }}
+              Prix :
+              {{
+                event.priceCents === 0
+                  ? 'Gratuit'
+                  : (event.priceCents / 100 | number: '1.2-2') + ' EUR'
+              }}
             </p>
 
-            @if (event.myRegistrationId) {
+            @if (
+              event.myRegistrationStatus === 'paid' || event.myRegistrationStatus === 'confirmed'
+            ) {
               <p><strong>Inscrit</strong></p>
               <button type="button" [disabled]="busyEventId() === event.id" (click)="cancel(event)">
                 Annuler
+              </button>
+            } @else if (event.myRegistrationStatus === 'pending_payment') {
+              <p><strong>En attente de paiement</strong></p>
+              <p class="muted">
+                Votre place est réservée. Finalisez le paiement pour confirmer l'inscription.
+              </p>
+              <button
+                type="button"
+                [disabled]="busyEventId() === event.id"
+                (click)="retryPayment(event)"
+              >
+                Réessayer le paiement
               </button>
             } @else if (event.remainingSpots <= 0) {
               <p><strong>Complet</strong></p>
@@ -45,7 +64,7 @@ import { EventItem, EventService } from './event.service';
                 [disabled]="busyEventId() === event.id"
                 (click)="register(event)"
               >
-                S'inscrire
+                {{ event.priceCents === 0 ? "S'inscrire" : "Payer et s'inscrire" }}
               </button>
             }
           </li>
@@ -75,6 +94,7 @@ import { EventItem, EventService } from './event.service';
     }
     button {
       margin-top: 0.5rem;
+      margin-right: 0.5rem;
     }
   `,
 })
@@ -102,9 +122,32 @@ export class EventList {
     this.actionError.set(null);
     this.busyEventId.set(event.id);
     this.eventService.register(event.id).subscribe({
-      next: () => {
+      next: (registration) => {
         this.busyEventId.set(null);
+        if (registration.checkoutUrl) {
+          window.location.href = registration.checkoutUrl;
+          return;
+        }
         this.load();
+      },
+      error: (err) => {
+        this.busyEventId.set(null);
+        this.actionError.set(this.messageFromError(err));
+      },
+    });
+  }
+
+  protected retryPayment(event: EventItem): void {
+    if (!event.myRegistrationId) {
+      return;
+    }
+
+    this.actionError.set(null);
+    this.busyEventId.set(event.id);
+    this.eventService.retryCheckout(event.myRegistrationId).subscribe({
+      next: (result) => {
+        this.busyEventId.set(null);
+        window.location.href = result.checkoutUrl;
       },
       error: (err) => {
         this.busyEventId.set(null);
