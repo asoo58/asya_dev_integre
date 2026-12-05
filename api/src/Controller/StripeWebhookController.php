@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\ProcessedStripeEvent;
 use App\Entity\Registration;
+use App\Message\GenerateTicket;
 use App\Repository\RegistrationRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -15,6 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class StripeWebhookController extends AbstractController
@@ -24,6 +26,7 @@ final class StripeWebhookController extends AbstractController
         private readonly string $webhookSecret,
         private readonly EntityManagerInterface $em,
         private readonly RegistrationRepository $registrations,
+        private readonly MessageBusInterface $bus,
         private readonly ?LoggerInterface $logger = null,
     ) {
     }
@@ -59,6 +62,9 @@ final class StripeWebhookController extends AbstractController
             $registrationId = (int) $session->client_reference_id;
         }
 
+        $shouldDispatchTicket = false;
+        $registration = null;
+
         $this->em->beginTransaction();
         try {
             $existing = $this->em->getRepository(ProcessedStripeEvent::class)->findOneBy(['eventId' => $event->id]);
@@ -75,11 +81,12 @@ final class StripeWebhookController extends AbstractController
             if (null !== $registration && Registration::STATUS_PENDING_PAYMENT === $registration->getStatus()) {
                 $registration->setStatus(Registration::STATUS_PAID);
                 $this->em->flush();
+                $shouldDispatchTicket = true;
             }
 
             $this->em->commit();
         } catch (UniqueConstraintViolationException) {
-            // Idempotence en cas de course concurrente sur le même event Stripe.
+            // Idempotence en cas de course concurrente sur le meme event Stripe.
             $this->em->rollback();
             $this->em->clear();
 
@@ -89,6 +96,19 @@ final class StripeWebhookController extends AbstractController
             $this->logger?->error('Stripe webhook handling failed', ['exception' => $e, 'stripe_event' => $event->id ?? null]);
 
             return new JsonResponse(['error' => 'Webhook handling failed'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        if ($shouldDispatchTicket && null !== $registration?->getId()) {
+            try {
+                $this->bus->dispatch(new GenerateTicket($registration->getId()));
+            } catch (\Throwable $e) {
+                // Paiement deja confirme (source de verite). On ne fait pas echouer le webhook.
+                $this->logger?->error('Ticket generation dispatch failed after payment', [
+                    'registration_id' => $registration->getId(),
+                    'stripe_event' => $event->id ?? null,
+                    'exception' => $e,
+                ]);
+            }
         }
 
         return new JsonResponse(['status' => 'ok']);

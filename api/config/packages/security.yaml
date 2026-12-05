@@ -39,6 +39,7 @@ security:
         - { path: ^/api/webhooks/stripe$, roles: PUBLIC_ACCESS }
         - { path: ^/api/registrations/\d+/checkout$, roles: ROLE_USER }
         - { path: ^/api/registrations/\d+/cancel-pending$, roles: ROLE_USER }
+        - { path: ^/api/registrations/\d+/ticket$, roles: ROLE_USER }
 
 when@test:
     security:

@@ -7,6 +7,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Event;
 use App\Entity\Registration;
 use App\Entity\User;
+use App\Message\GenerateTicket;
 use App\Payment\PaymentGateway;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
@@ -18,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 final class RegistrationProcessor implements ProcessorInterface
 {
@@ -25,6 +27,7 @@ final class RegistrationProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
         private readonly PaymentGateway $paymentGateway,
+        private readonly MessageBusInterface $bus,
         #[Autowire('%env(FRONT_URL)%')]
         private readonly string $frontUrl,
         private readonly ?LoggerInterface $logger = null,
@@ -102,6 +105,8 @@ final class RegistrationProcessor implements ProcessorInterface
 
         if (Registration::STATUS_PENDING_PAYMENT === $registration->getStatus()) {
             $this->createCheckout($registration);
+        } else {
+            $this->dispatchTicketGeneration($registration);
         }
 
         return $registration;
@@ -132,6 +137,24 @@ final class RegistrationProcessor implements ProcessorInterface
             $this->em->flush();
 
             throw new ServiceUnavailableHttpException(null, 'Le paiement est temporairement indisponible. Veuillez réessayer.');
+        }
+    }
+
+    private function dispatchTicketGeneration(Registration $registration): void
+    {
+        if (null === $registration->getId()) {
+            return;
+        }
+
+        try {
+            $this->bus->dispatch(new GenerateTicket($registration->getId()));
+        } catch (\Throwable $e) {
+            // L'inscription est deja confirmee (source de verite). On ne casse pas la requete HTTP
+            // si RabbitMQ/Messenger est indisponible ; le ticket pourra etre regenere via rattrapage.
+            $this->logger?->error('Ticket generation dispatch failed', [
+                'registration_id' => $registration->getId(),
+                'exception' => $e,
+            ]);
         }
     }
 }
