@@ -1,0 +1,9 @@
+﻿<h2>Votre billet EventFlow</h2>
+<p>Bonjour,</p>
+<p>Votre inscription est confirmée. Vous trouverez votre billet en pièce jointe.</p>
+<ul>
+  <li><strong>Événement :</strong> {{ event.title }}</li>
+  <li><strong>Date :</strong> {{ event.startsAt ? event.startsAt|date('d/m/Y H:i') : '' }}</li>
+  <li><strong>Lieu :</strong> {{ event.location }}</li>
+</ul>
+<p>Présentez le QR code à l'entrée.</p>
