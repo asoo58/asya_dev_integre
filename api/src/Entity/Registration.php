@@ -25,7 +25,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: RegistrationProcessor::class,
             denormalizationContext: ['groups' => ['registration:write']],
         ),
-        new Delete(security: "is_granted('ROLE_USER') and object.getUser() == user"),
+        new Delete(security: "is_granted('ROLE_USER') and object.getUser() == user and object.getStatus() != constant('App\\\\Entity\\\\Registration::STATUS_PAID')"),
     ],
     normalizationContext: ['groups' => ['registration:read']],
     order: ['createdAt' => 'DESC'],
@@ -50,14 +50,14 @@ class Registration
     #[Groups(['registration:read'])]
     private ?int $id = null;
 
-    /** Affecté côté serveur depuis l'utilisateur connecté (pas par le client). */
+    /** AffectÃƒÂ© cÃƒÂ´tÃƒÂ© serveur depuis l'utilisateur connectÃƒÂ© (pas par le client). */
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     private ?User $user = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
-    #[Assert\NotNull(message: "L'événement est obligatoire.")]
+    #[Assert\NotNull(message: "L'ÃƒÂ©vÃƒÂ©nement est obligatoire.")]
     #[Groups(['registration:read', 'registration:write'])]
     private ?Event $event = null;
 
@@ -71,6 +71,9 @@ class Registration
 
     #[Groups(['registration:read'])]
     private ?string $checkoutUrl = null;
+
+    #[ORM\OneToOne(mappedBy: 'registration', targetEntity: Ticket::class, cascade: ['remove'], orphanRemoval: true)]
+    private ?Ticket $ticket = null;
 
     public function __construct()
     {
@@ -147,3 +150,5 @@ class Registration
         return $this;
     }
 }
+
+
